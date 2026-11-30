@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.1
+
+- **Cancel render** targets the selected job and checks for interruption after each native SPEED sampling step, including when Live Preview is disabled.
+- The Director keeps tracking a running job until it stops. A failed status refresh can no longer make a successful cancellation request appear to fail.
+
 ## v1.1.0
 
 - Added reference autocomplete and inline validation across the pass prompt editors. Assign project or shared library media from the dropdown and preview assigned references.

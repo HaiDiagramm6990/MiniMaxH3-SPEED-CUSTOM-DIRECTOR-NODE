@@ -12,6 +12,7 @@
 | Live metrics appear but images are missing | Install KJNodes and its tested `taeh3.safetensors`. Check the model’s `vae_approx` discovery path. Enable live preview before queueing and test with a new pass, since cached passes do not sample. |
 | GPU runs out of memory | Start with a smaller canvas or shorter segment, choose a suitable checkpoint for your hardware, and try with live preview and optional delivery processing disabled. The preview decoder is CPU based, but host load and memory pressure still affect total runtime. |
 | RIFE or RTX unavailable | Check that the corresponding node loaded in ComfyUI. Set delivery FPS above 24 for RIFE. Use an RTX-capable GPU and the provider’s runtime for RTX processing. |
+| Cancel render takes a moment | Restart ComfyUI and refresh the browser after updating. A running SPEED render stops at the next sampling step callback. Work already in progress in a decoder can take longer to return. Use **Resume** to reuse completed passes. |
 | Resume rerenders more than expected | Check whether the prompt, seed, model files, overrides, reference media or a predecessor changed. Inspect the cached/generated counts. A cancelled pass only appears after its checkpoint is committed. |
 
 For a reproducible issue, include your ComfyUI and dependency revisions, hardware, mode, sampler settings, canvas size and a sanitized excerpt of the error. Example projects can be reproduced with your own licensed model and media.

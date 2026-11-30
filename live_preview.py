@@ -11,6 +11,7 @@ import time
 from PIL import Image, ImageOps
 import torch
 
+import comfy.model_management
 import comfy.patcher_extension
 import comfy.utils
 import folder_paths
@@ -45,6 +46,7 @@ def sampling_progress(guider, total_steps, live_stage):
     progress = comfy.utils.ProgressBar(total_steps)
 
     def update(step, x0, x, total):
+        comfy.model_management.throw_exception_if_processing_interrupted()
         progress.update_absolute(step + 1, total)
 
     return update
@@ -106,6 +108,8 @@ class LivePreview:
             def observe(step, x0, x, stage_total):
                 nonlocal last, last_capture
                 now = time.perf_counter()
+                if callback is not None:
+                    callback(step, x0, x, stage_total)
                 sigma = actual_sigmas[step] if 0 <= step < steps else None
                 absolute = position + step + 1
                 self.observed += 1
@@ -114,8 +118,6 @@ class LivePreview:
                 if self.encoder is not None and self.error is None and now - last_capture >= 0.25:
                     if self.capture(x0, latent_shapes, context, absolute):
                         last_capture = now
-                if callback is not None:
-                    callback(step, x0, x, stage_total)
                 last = time.perf_counter()
 
             result = executor(noise, latent_image, sampler, sigmas, denoise_mask, observe,

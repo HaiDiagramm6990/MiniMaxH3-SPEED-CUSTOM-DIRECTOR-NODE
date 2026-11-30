@@ -184,6 +184,7 @@ class NativeH3:
         audio = VAEDecodeAudio.execute(self.audio_vae, output).args[0]
         if gpu:
             torch.cuda.synchronize(device)
+        interrupt()
         if images.shape[0] != beat["frames"]:
             raise RuntimeError(f"H3 decoded {len(images)} frames, expected {beat['frames']} at {FPS} fps")
         stats = {

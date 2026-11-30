@@ -1328,7 +1328,7 @@ class Editor {
         this.queueButton.disabled = running;
         this.resumeButton.disabled = running;
         this.redoButton.disabled = running;
-        this.cancelButton.disabled = !running;
+        this.cancelButton.disabled = !running || this.cancelling;
         this.saveVideoButton.disabled = this.saving || !!this.saveQueueId;
         this.previewControls.forEach(input => { input.disabled = running; });
         $(this.dialog, "progress").value = state.total ? (state.completed + (this.fractional || 0)) / state.total : 0;
@@ -1483,10 +1483,25 @@ class Editor {
     }
 
     async cancel() {
-        const result = await request("/cancel/" + this.project.id, { method: "POST" });
-        this.queueId = null;
-        this.notice(result.cancelled ? "Cancellation requested" : "No queued render for this project");
-        await this.refresh();
+        if (this.cancelling) return;
+        const projectId = this.project.id;
+        const promptId = this.queueId || (activePhases.has(this.status.phase) ? this.status.prompt_id : undefined);
+        this.cancelling = true;
+        this.renderProgress();
+        try {
+            const result = await request("/cancel/" + projectId, {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt_id: promptId }),
+            });
+            if (this.project.id !== projectId) return;
+            if (this.queueId === promptId && (!result.cancelled || result.state === "removed")) this.queueId = null;
+            this.notice(!result.cancelled ? "No queued or running render for this project" :
+                result.state === "removed" ? "Render removed from queue" : "Stopping render…");
+            // A status refresh can fail independently of cancellation. The regular poll will retry it.
+            await this.refresh().catch(() => {});
+        } finally {
+            this.cancelling = false;
+            this.renderProgress();
+        }
     }
 
     setProject(project) {

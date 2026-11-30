@@ -109,19 +109,33 @@ def register_routes():
     @routes.post(API + "/cancel/{project_id}")
     async def cancel(request):
         path = checked_project_path(request)
-        if not server.prompt_queue:
+        queue = server.prompt_queue
+        if queue is None:
             raise web.HTTPConflict(text="ComfyUI queue is unavailable")
-        running, pending = server.prompt_queue.get_current_queue_volatile()
-        matching = next((item for item in running + pending if owns_project(item, path.name)), None)
-        if matching is None:
-            return web.json_response({"cancelled": False})
-        prompt_id = matching[1]
-        cancelled = server.prompt_queue.interrupt_if_running(prompt_id)
-        if not cancelled:
-            cancelled = server.prompt_queue.delete_queue_item(lambda item: item[1] == prompt_id)
-        if not cancelled:
-            cancelled = server.prompt_queue.interrupt_if_running(prompt_id)
-        return web.json_response({"cancelled": bool(cancelled)})
+        prompt_id = None
+        if request.can_read_body:
+            try:
+                body = await request.json()
+            except ValueError:
+                raise web.HTTPBadRequest(text="Invalid cancel request")
+            if not isinstance(body, dict) or ("prompt_id" in body and not isinstance(body["prompt_id"], str)):
+                raise web.HTTPBadRequest(text="Invalid cancel request")
+            prompt_id = body.get("prompt_id")
+
+        # Hold the queue lock so the target cannot change from pending to running
+        # or finish and leave the global interrupt aimed at the next job.
+        with queue.mutex:
+            running, pending = queue.get_current_queue_volatile()
+            matching = next((item for item in running + pending
+                             if (prompt_id is None or item[1] == prompt_id) and owns_project(item, path.name)), None)
+            if matching is not None:
+                prompt_id = matching[1]
+                if any(item[1] == prompt_id for item in running):
+                    nodes.interrupt_processing()
+                    return web.json_response({"cancelled": True, "state": "interrupting", "prompt_id": prompt_id})
+                if queue.delete_queue_item(lambda item: item[1] == prompt_id):
+                    return web.json_response({"cancelled": True, "state": "removed", "prompt_id": prompt_id})
+        return web.json_response({"cancelled": False})
 
     @routes.get(API + "/assets")
     async def get_assets(request):
